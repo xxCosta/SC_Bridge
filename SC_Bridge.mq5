@@ -71,7 +71,7 @@ class CShape {
    string m_name;
    void CShape(void) { m_chartId = ChartID(); };
    void CShape(string name) {};
-   void CShape(string name, int id) : m_name(name), m_chartId(ChartID()) {};
+   void CShape(string name, int id) : m_name(name), m_chartId(id) {};
    long test() { return m_chartId; }
 };
 
@@ -87,10 +87,7 @@ class CBtn : CShape {
    color m_colourBG;
 
  public:
-   bool m_state;
-   void CBtn() {
-
-   };
+   void CBtn() {};
 
    void CBtn(string name, ENUM_BASE_CORNER corner, int distX, int distY,
              string text)
@@ -100,23 +97,48 @@ class CBtn : CShape {
       m_sizeY = 30;
       m_fontSize = 8;
       m_font = "Lucidia Console";
-      m_colourBG = clrThistle;
-      m_state = 1;
    };
+
+   void init(string name, ENUM_BASE_CORNER corner, int distX, int distY) {
+
+      m_sizeX = 90;
+      m_sizeY = 30;
+      m_fontSize = 8;
+      m_font = "Lucidia Console";
+      m_name = name;
+      m_corner = corner;
+      m_distanceY = distY;
+      m_distanceX = distX;
+      m_text = name;
+   }
    void draw() {
       ObjectCreate(m_chartId, m_name, OBJ_BUTTON, 0, 0, 0);
       ObjectSetInteger(m_chartId, m_name, OBJPROP_XSIZE, m_sizeX);
       ObjectSetInteger(m_chartId, m_name, OBJPROP_YSIZE, m_sizeY);
-      ObjectSetInteger(m_chartId, m_name, OBJPROP_CORNER, CORNER_LEFT_LOWER);
+      ObjectSetInteger(m_chartId, m_name, OBJPROP_CORNER, m_corner);
       ObjectSetInteger(m_chartId, m_name, OBJPROP_YDISTANCE, m_distanceY);
       ObjectSetInteger(m_chartId, m_name, OBJPROP_XDISTANCE, m_distanceX);
       ObjectSetString(m_chartId, m_name, OBJPROP_TEXT, m_text);
       ObjectSetInteger(m_chartId, m_name, OBJPROP_FONTSIZE, m_fontSize);
       ObjectSetString(m_chartId, m_name, OBJPROP_FONT, m_font);
-      ObjectSetInteger(m_chartId, m_name, OBJPROP_BGCOLOR, m_colourBG);
+      ObjectSetInteger(m_chartId, m_name, OBJPROP_COLOR, clrYellow);
+      ObjectSetInteger(m_chartId, m_name, OBJPROP_BGCOLOR, clrCadetBlue);
       ChartRedraw();
    };
-   bool getButtonState() { return (m_state); };
+
+   virtual void clicked() { // virtual so that it can be changed by inherited
+      ObjectSetInteger(m_chartId, m_name, OBJPROP_BGCOLOR, clrThistle);
+      Print("clicked");
+      ChartRedraw();
+   };
+
+   void reset() {
+      ObjectSetInteger(m_chartId, m_name, OBJPROP_STATE, 0);
+      ObjectSetInteger(m_chartId, m_name, OBJPROP_BGCOLOR, clrCadetBlue);
+      ChartRedraw();
+   };
+
+   string getName() { return m_name; }
 };
 // class CHline : CDrawing {
 //  public:
@@ -124,24 +146,39 @@ class CBtn : CShape {
 // };
 
 class CGui {
+ private:
+   CBtn m_btns[2];
+
  public:
    void CGui() {
-      CBtn button1("CONNECT SC", CORNER_LEFT_LOWER, 10, 50, "CONNECT SC");
-      Print("CGUI up and running");
-      // Print("State", button1.getButtonState());
-      button1.draw();
+      string btnNames[] = {"PULL LATEST", "TOGGLE SETUP"};
+      int yVal = 50;
+      for (int i = 0; i < ArraySize(btnNames); i++) {
+         m_btns[i].init(btnNames[i], CORNER_LEFT_LOWER, 10, yVal);
+         m_btns[i].draw();
+         yVal = yVal + 40;
+      }
    };
-   void setBGClr(string name, color colour) {
-      ObjectSetInteger(ChartID(), name, OBJPROP_BGCOLOR, colour);
-   }
+   void clickButton(string name) {
+      for (int i = 0; i < ArraySize(m_btns); i++) {
+         if (name == m_btns[i].getName()) {
+            m_btns[i].clicked();
+         };
+      };
+   };
+   void resetAllButtons() {
+      for (int i = 0; i < ArraySize(m_btns); i++) {
+         m_btns[i].reset();
+      };
+   };
 };
 
 CGui gui; // Global GUI Variable
 
 int OnInit() {
-   EventSetTimer(10); // create Timer
+   EventSetTimer(2); // create Timer
    // setup db
-
+   Comment("i love my bbc(big booty caucasian)");
    return (INIT_SUCCEEDED);
 }
 //+------------------------------------------------------------------+
@@ -162,22 +199,15 @@ void OnTick() {
 //| Timer function                                                   |
 //+------------------------------------------------------------------+
 void OnTimer() {
-   Print(GetLastError());
-   ResetLastError();
    // SymbolInfoTick(ChartSymbol(), priceInfo[1]);
    // ArrayPrint(priceInfo);
+
+   gui.resetAllButtons();
 
    datetime t1 = iTime(NULL, 0, 0);
    datetime t2 = iTime(NULL, 0, 20);
    double p1 = iClose(NULL, 0, 0);
    double p2 = iClose(NULL, 0, 20);
-
-   Comment("i love my bbc(big booty caucasian)");
-
-   // ObjectCreate(0, "test recky", OBJ_RECTANGLE, 0, t1, p1, t2, p2);
-
-   // DatabasePrint(db, "SELECT * from TEST_ORDERS", 0);
-   //---
 }
 //+------------------------------------------------------------------+
 //| Trade function                                                   |
@@ -200,13 +230,8 @@ void OnChartEvent(const int32_t id, const long &lparam, const double &dparam,
                   const string &sparam) {
 
    if (id == CHARTEVENT_OBJECT_CLICK) {
-      // gui.setButtonState(0);
-      //  Print(gui.getButtonState());
-      gui.setBGClr("but1", clrCadetBlue);
-      //  Print(ObjectGetInteger(ChartID(),sparam,OBJPROP_STATE));
+      gui.clickButton(sparam);
       CSetup latestSetup;
-
-      ChartRedraw();
    };
    //---
 }
