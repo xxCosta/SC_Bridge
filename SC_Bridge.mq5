@@ -30,39 +30,69 @@ struct SSetupParams {
          m_date(date) {};
 };
 
-class CSetup {
-   SSetupParams m_params;
-   double m_boxP1;
-   double m_boxP2;
-   double m_boxT1;
-   double m_boxT2;
-   int db;
-   string dbName;
+class CDb {
+   int m_db;
+   string m_dbName;
 
  public:
-   void CSetup() {
-      dbName = "DB_sc-bridge.sqlite";
-      db = DatabaseOpen(dbName, DATABASE_OPEN_READWRITE);
-      if (db == INVALID_HANDLE) {
-         Alert("DB: ", dbName, " open failed with code ", GetLastError());
+   void CDb() {
+      m_dbName = "DB_sc-bridge.sqlite";
+      m_db = DatabaseOpen(m_dbName, DATABASE_OPEN_READWRITE);
+      if (m_db == INVALID_HANDLE) {
+         Alert("DB: ", m_dbName, " open failed with code ", GetLastError());
          ResetLastError();
+      } else {
+         Print("db connection successful");
       }
-      int request = DatabasePrepare(db, "SELECT * from TEST_ORDERS");
+   };
+   void CDb(string name) : m_dbName(name) {};
+   int id() { return (m_db); };
+   ~CDb() { DatabaseClose(m_db); }
+};
+
+CDb DB;
+
+class CSetup {
+   SSetupParams m_params;
+   int m_request;
+
+ public:
+   void CSetup() {};
+   void pullLatest() {};
+   void getOrders() {
+      m_request = DatabasePrepare(DB.id(), "SELECT * from TEST_ORDERS");
       // loop just for reference: the loop terminates when the thing becomes 0,
       //  this info might be useful later. TODO: change to while loop
-      for (int i = 0; DatabaseReadBind(request, m_params); i++) {
+      for (int i = 0; DatabaseReadBind(m_request, m_params); i++) {
          Print(m_params.m_id, ",", m_params.m_mode);
       };
-      DatabaseFinalize(request);
+      DatabaseFinalize(m_request);
       if (GetLastError() == 5126) {
          ResetLastError();
          // this is just an error to say DatabaseReadBind cant find anymore
          // stuff
       }
+   }
+};
 
-      DatabaseClose(db);
+class CSetups {
+   CSetup *m_setups[2];
+
+ public:
+   void CSetups() {
+      m_setups[0] = new CSetup;
+      m_setups[0].getOrders();
+   };
+   void getLatest(int i) { m_setups[i].getOrders(); };
+   ~CSetups() {
+      for (int i = 0; i < ArraySize(m_setups); i++) {
+         // If you use create an object using "new" you have to delete it
+         delete m_setups[i];
+      };
    };
 };
+
+CSetups setups;
 
 class CShape {
  protected:
@@ -101,7 +131,7 @@ class CBtn : CShape {
 
    void init(string name, ENUM_BASE_CORNER corner, int distX, int distY) {
 
-      m_sizeX = 90;
+      m_sizeX = 110;
       m_sizeY = 30;
       m_fontSize = 8;
       m_font = "Lucidia Console";
@@ -128,7 +158,6 @@ class CBtn : CShape {
 
    virtual void clicked() { // virtual so that it can be changed by inherited
       ObjectSetInteger(m_chartId, m_name, OBJPROP_BGCOLOR, clrThistle);
-      Print("clicked");
       ChartRedraw();
    };
 
@@ -145,19 +174,39 @@ class CBtn : CShape {
 // void Drawing() {};
 // };
 
+class CPullBtn : public CBtn {
+ public:
+   void clicked() override {
+      CBtn::clicked(); // this calls the inherited classes original method
+      setups.getLatest(0);
+      Print("hey from pull");
+   }
+};
+
+class CTogBtn : public CBtn {
+ public:
+   void clicked() override {
+      CBtn::clicked();
+      Print("hey from tog");
+   }
+};
+
 class CGui {
  private:
-   CBtn m_btns[2];
+   CBtn *m_btns[2];
 
  public:
    void CGui() {
       string btnNames[] = {"PULL LATEST", "TOGGLE SETUP"};
-      int yVal = 50;
-      for (int i = 0; i < ArraySize(btnNames); i++) {
-         m_btns[i].init(btnNames[i], CORNER_LEFT_LOWER, 10, yVal);
-         m_btns[i].draw();
-         yVal = yVal + 40;
-      }
+      int xVal = 10;
+
+      m_btns[0] = new CPullBtn();
+      m_btns[0].init(btnNames[0], CORNER_LEFT_LOWER, xVal, 40);
+      m_btns[0].draw();
+
+      m_btns[1] = new CTogBtn();
+      m_btns[1].init(btnNames[1], CORNER_LEFT_LOWER, xVal, 80);
+      m_btns[1].draw();
    };
    void clickButton(string name) {
       for (int i = 0; i < ArraySize(m_btns); i++) {
@@ -169,6 +218,12 @@ class CGui {
    void resetAllButtons() {
       for (int i = 0; i < ArraySize(m_btns); i++) {
          m_btns[i].reset();
+      };
+   };
+   ~CGui() {
+      for (int i = 0; i < ArraySize(m_btns); i++) {
+         // If you use create an object using "new" you have to delete it
+         delete m_btns[i];
       };
    };
 };
@@ -231,7 +286,6 @@ void OnChartEvent(const int32_t id, const long &lparam, const double &dparam,
 
    if (id == CHARTEVENT_OBJECT_CLICK) {
       gui.clickButton(sparam);
-      CSetup latestSetup;
    };
    //---
 }
