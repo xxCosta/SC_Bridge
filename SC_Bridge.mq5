@@ -58,13 +58,40 @@ class CSetup {
 
  public:
    void CSetup() {};
-   void pullLatest() {};
-   void getOrders() {
+   void latest() {
+      m_request = DatabasePrepare(DB.id(), "SELECT * from TEST_ORDERS LIMIT 1");
+      // loop just for reference: the loop terminates when the thing becomes 0,
+      //  this info might be useful later. TODO: change to while loop
+      DatabaseReadBind(m_request, m_params);
+      Print("ID", ": ", m_params.m_id);
+      Print("SYMBOL", ": ", m_params.m_priceSL);
+      Print("SL", ": ", m_params.m_priceSL);
+      Print("TP", ": ", m_params.m_priceTP);
+      Print("ENTRY", ": ", m_params.m_priceENTRY);
+      Print("!ENTRY", ": ", m_params.m_priceSAFE_ENTRY);
+      Print("TRIG", ": ", m_params.m_priceTRIG);
+      Print("DATE", ": ", m_params.m_date);
+
+      DatabaseFinalize(m_request);
+      if (GetLastError() == 5126) {
+         ResetLastError();
+         // this is just an error to say DatabaseReadBind cant find anymore
+         // stuff
+      }
+   };
+   void listAll() {
       m_request = DatabasePrepare(DB.id(), "SELECT * from TEST_ORDERS");
       // loop just for reference: the loop terminates when the thing becomes 0,
       //  this info might be useful later. TODO: change to while loop
       for (int i = 0; DatabaseReadBind(m_request, m_params); i++) {
-         Print(m_params.m_id, ",", m_params.m_mode);
+         Print("ID", ": ", m_params.m_id);
+         Print("SYMBOL", ": ", m_params.m_priceSL);
+         Print("SL", ": ", m_params.m_priceSL);
+         Print("TP", ": ", m_params.m_priceTP);
+         Print("ENTRY", ": ", m_params.m_priceENTRY);
+         Print("!ENTRY", ": ", m_params.m_priceSAFE_ENTRY);
+         Print("TRIG", ": ", m_params.m_priceTRIG);
+         Print("DATE", ": ", m_params.m_date);
       };
       DatabaseFinalize(m_request);
       if (GetLastError() == 5126) {
@@ -79,11 +106,8 @@ class CSetups {
    CSetup *m_setups[2];
 
  public:
-   void CSetups() {
-      m_setups[0] = new CSetup;
-      m_setups[0].getOrders();
-   };
-   void getLatest(int i) { m_setups[i].getOrders(); };
+   void CSetups() { m_setups[0] = new CSetup(); };
+   void getLatest(int i) { m_setups[i].latest(); };
    ~CSetups() {
       for (int i = 0; i < ArraySize(m_setups); i++) {
          // If you use create an object using "new" you have to delete it
@@ -169,9 +193,11 @@ class CBtn : CShape {
 
    string getName() { return m_name; }
 };
-// class CHline : CDrawing {
+//
+// class CHline : CShape {
+//
 //  public:
-// void Drawing() {};
+//    void Drawing() {};
 // };
 
 class CPullBtn : public CBtn {
@@ -179,7 +205,7 @@ class CPullBtn : public CBtn {
    void clicked() override {
       CBtn::clicked(); // this calls the inherited classes original method
       setups.getLatest(0);
-      Print("hey from pull");
+      // Print("hey from pull");
    }
 };
 
@@ -187,7 +213,7 @@ class CTogBtn : public CBtn {
  public:
    void clicked() override {
       CBtn::clicked();
-      Print("hey from tog");
+      // Print("hey from tog");
    }
 };
 
