@@ -4,7 +4,13 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "bun run --watch index.ts"
+    "dev": "bun run --watch src/index.ts",
+    "ip": "podman inspect mt5-bridge --format \"{{json .NetworkSettings.Networks.podman.IPAddress }}\" ",
+    "image": "podman build -t mt5_bridge .",
+    "build": "bun build --outdir built --target bun src/index.ts",
+    "up": " podman compose up --build --force-recreate",
+    "down": "podman compose down "
+
   },
   "devDependencies": {
     "@types/bun": "latest"

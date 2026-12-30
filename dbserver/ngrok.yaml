@@ -1,0 +1,8 @@
+version: 3
+agent:
+  authtoken: 3JniFSTGBF54WoFr0UPWzRdKQRr_6Qv1SDnCqDvVyxWusdEjJ
+endpoints:
+  - name: ngrok_trade
+    url: https://sneer-debug-modulator.ngrok-free.dev
+    upstream:
+      url: 3030

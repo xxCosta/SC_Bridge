@@ -1,0 +1,19 @@
+services:
+  mt5-bridge:
+    image: localhost/mt5_bridge
+    build: .
+    container_name: mt5-bridge
+    ports:
+      - "127.0.0.1:3030:3030"
+    volumes:
+      - ./src:/MT5_BRIDGE/src
+      - ../../../Files:/Files
+    security_opt:
+      - label=disable
+    restart: unless-stopped
+    networks:
+      - trade_net
+networks:
+  trade_net:
+    external: true #existing network 
+    

@@ -1,7 +1,9 @@
 import { Database } from "bun:sqlite";
 import { randomInt } from "node:crypto";
 
-const db = new Database("../../../Files/DB_sc-bridge.sqlite");
+const dbPath = "../../../Files/DB_sc-bridge.sqlite"
+
+const db = new Database(dbPath);
 
 interface Order {
   symbol: string;
@@ -12,6 +14,7 @@ interface Order {
   trig: number;
   mode: number;
   date: number;
+  id?: number | string; // sent by SC, but the DB assigns its own PK
 }
 
 
@@ -29,14 +32,14 @@ class OrderImp implements Order {
 // CREATING TABLE
 const t_SC_ORDERS = db.query(`create table if not exists SC_ORDERS(
           id INTEGER PRIMARY KEY AUTOINCREMENT,
-          symbol string,
-          sl number,
-          tp number,
-          entry number,
-          safeEntry number,
-          trig number,
-          mode number,
-          date numnber
+          symbol TEXT,
+          sl REAL,
+          tp REAL,
+          entry REAL,
+          safeEntry REAL,
+          trig REAL,
+          mode INTEGER,
+          date INTEGER
         );`);
 t_SC_ORDERS.run();
 
@@ -80,29 +83,41 @@ const runOrderTest = () => {
   console.log(query.run(...Object.values(testOrder)));
 }
 
-const insertOrder = (o: Order) => {
+const num = (v: unknown): number => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
 
-  const query = db.query(`insert into OPEN_ORDERS (
-  id,symbol,sl,tp,entry,safeEntry,trig,mode,date) values(
-    ?1,?2,?3,?4,?5,?6,?7,?8,?9);`
-  );
+const insertOrder = (o: Order, tableName: string) => {
+  // Do NOT bind with Object.values(o): the SC payload's key order is
+  // symbol, sl, entry, tp, trig, safeEntry, id, mode - which does not match
+  // the column order, and `id` was being bound to the INTEGER PRIMARY KEY.
+  // Build an explicit, ordered list instead and let SQLite assign the id.
 
-  Object.entries(o).forEach(([key, value]) => {
-    if (typeof value === "number") {
-      o[key] = Number(value.toFixed(5))
-    }
-  })
 
-  o.date = Date.now()
+  const query = db.query(`insert into ${tableName}(
+  symbol,sl,tp,entry,safeEntry,trig,mode,date) values(
+    ?1,?2,?3,?4,?5,?6,?7,?8);`);
 
-  const runQuery = query.run(...Object.values(o));
-  console.log(o)
+  const values = [
+    String(o.symbol),
+    num(o.sl),
+    num(o.tp),
+    num(o.entry),
+    num(o.safeEntry),
+    num(o.trig),
+    num(o.mode),
+    Date.now(),
+  ];
+
+  const runQuery = query.run(...values);
+  console.log({ ...o, date: values[7] });
   if (runQuery.changes === 1) {
-    console.log("order added successfully")
+    console.log("order added successfully");
   }
 }
 const server = Bun.serve({
-  hostname: "127.0.0.1",
+  hostname: "0.0.0.0", //THIS STAYS! DO NOT TOUCH!
   port: 3030,
   routes: {
     "/test": {
@@ -113,7 +128,7 @@ const server = Bun.serve({
       },
       POST: async req => {
         const body = await req.json() as Order;
-        insertOrder(body);
+        insertOrder(body, "SC_ORDERS");
         return Response.json("GOT IT");
       },
     }
@@ -124,5 +139,5 @@ const server = Bun.serve({
 });
 
 console.log("READY TO TAKE IT")
-
+console.log("PORT: ", server.port)
 

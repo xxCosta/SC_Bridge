@@ -54,17 +54,18 @@ CDb DB;
 
 class CSetup {
    SSetupParams m_params;
+   //^^each instance of CSetup has its own params set by DatabaseReadBind
    int m_request;
 
  public:
    void CSetup() {};
    void latest() {
-      m_request = DatabasePrepare(DB.id(), "SELECT * from TEST_ORDERS LIMIT 1");
+      m_request = DatabasePrepare(DB.id(), "SELECT * from SC_ORDERS LIMIT 1");
       // loop just for reference: the loop terminates when the thing becomes 0,
       //  this info might be useful later. TODO: change to while loop
       DatabaseReadBind(m_request, m_params);
       Print("ID", ": ", m_params.m_id);
-      Print("SYMBOL", ": ", m_params.m_priceSL);
+      Print("SYMBOL", ": ", m_params.m_symbol);
       Print("SL", ": ", m_params.m_priceSL);
       Print("TP", ": ", m_params.m_priceTP);
       Print("ENTRY", ": ", m_params.m_priceENTRY);
@@ -99,7 +100,25 @@ class CSetup {
          // this is just an error to say DatabaseReadBind cant find anymore
          // stuff
       }
-   }
+   };
+   void draw() {
+      SSetupParams p = m_params;
+      CHline *hlines[4];
+      string lineNames[] = {"SL", "TRIG", "ENTRY", "TP"};
+      // double prices[] = {3554.00, 3568.90, p.m_priceENTRY, p.m_priceTP};
+      double prices[] = {p.m_priceSL, p.m_priceTRIG, p.m_priceENTRY,
+                         p.m_priceTP};
+      for (int i = 0; i < ArraySize(hlines); i++) {
+         ResetLastError();
+         hlines[i] = new CHline();
+         hlines[i].init(lineNames[i], prices[i], clrDeepPink, STYLE_SOLID);
+
+         hlines[i].draw();
+         delete hlines[i];
+         Print(GetLastError());
+      };
+   };
+   SSetupParams params() { return m_params; };
 };
 
 class CSetups {
@@ -107,7 +126,10 @@ class CSetups {
 
  public:
    void CSetups() { m_setups[0] = new CSetup(); };
-   void getLatest(int i) { m_setups[i].latest(); };
+   void getLatest() {
+      m_setups[0].latest();
+      m_setups[0].draw();
+   };
    ~CSetups() {
       for (int i = 0; i < ArraySize(m_setups); i++) {
          // If you use create an object using "new" you have to delete it
@@ -115,8 +137,6 @@ class CSetups {
       };
    };
 };
-
-CSetups setups;
 
 class CShape {
  protected:
@@ -193,27 +213,57 @@ class CBtn : CShape {
 
    string getName() { return m_name; }
 };
-//
-// class CHline : CShape {
-//
-//  public:
-//    void Drawing() {};
-// };
+
+class CHline : CShape {
+   string m_lineName;
+   double m_price;
+   color m_clr;
+   ENUM_LINE_STYLE m_style;
+
+ public:
+   void CHline() {};
+   void init(string name, int p, color clr, ENUM_LINE_STYLE style) {
+      m_lineName = name;
+      m_price = p;
+      m_clr = clr;
+      m_style = style;
+   };
+   void draw() {
+      ObjectCreate(ChartID(), m_lineName, OBJ_HLINE, 0, 0, m_price);
+      ObjectSetInteger(ChartID(), m_lineName, OBJPROP_COLOR, m_clr);
+      ObjectSetInteger(ChartID(), m_lineName, OBJPROP_HIDDEN, false);
+      ObjectSetInteger(ChartID(), m_lineName, OBJPROP_WIDTH, 3);
+      ObjectSetInteger(ChartID(), m_lineName, OBJPROP_SELECTABLE, true);
+      ObjectSetInteger(ChartID(), m_lineName, OBJPROP_BACK, true);
+
+      ChartRedraw();
+   };
+};
 
 class CPullBtn : public CBtn {
  public:
    void clicked() override {
       CBtn::clicked(); // this calls the inherited classes original method
-      setups.getLatest(0);
-      // Print("hey from pull");
+      setups.getLatest();
    }
 };
 
 class CTogBtn : public CBtn {
+   bool m_toggleState;
+
  public:
    void clicked() override {
       CBtn::clicked();
-      // Print("hey from tog");
+      if (m_toggleState == 0) {
+         ObjectsDeleteAll(ChartID(), -1, OBJ_HLINE);
+         m_toggleState = 1;
+      } else {
+         m_toggleState = 0;
+         setups.getLatest();
+      }
+
+      // setups.getLatest();
+      //  Print("hey from tog");
    }
 };
 
@@ -255,6 +305,7 @@ class CGui {
 };
 
 CGui gui; // Global GUI Variable
+CSetups setups;
 
 int OnInit() {
    EventSetTimer(2); // create Timer
